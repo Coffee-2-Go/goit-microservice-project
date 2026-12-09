@@ -34,12 +34,22 @@ else
 fi
 
 # 2. Install Docker Compose
-if ! command -v docker-compose &> /dev/null; then
+if ! docker-compose --version &> /dev/null; then
     echo "Installing Docker Compose..."
-    DOCKER_COMPOSE_VERSION="2.37.1"
-    sudo curl -L "https://github.com/docker/compose/releases/download/${DOCKER_COMPOSE_VERSION}/docker-compose-$(uname -s)-$(uname -m)" \
-        -o /usr/local/bin/docker-compose
-    sudo chmod +x /usr/local/bin/docker-compose
+    if ! command -v curl &> /dev/null; then
+        sudo apt-get install -y curl
+    fi
+    (
+        DOCKER_COMPOSE_VERSION="v2.37.1"
+        compose_download=$(mktemp)
+        trap 'rm -f -- "$compose_download"' EXIT
+
+        curl -fsSL "https://github.com/docker/compose/releases/download/${DOCKER_COMPOSE_VERSION}/docker-compose-linux-$(uname -m)" \
+            -o "$compose_download"
+        chmod +x "$compose_download"
+        "$compose_download" --version
+        sudo install -m 0755 "$compose_download" /usr/local/bin/docker-compose
+    )
     echo "Docker Compose installed successfully."
 else
     echo "Docker Compose is already installed."

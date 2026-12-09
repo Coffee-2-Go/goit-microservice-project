@@ -46,7 +46,7 @@ chmod u+x install_dev_tools.sh
 ./install_dev_tools.sh
 ```
 
-5. Push the script in the created `lesson-3` branch of your GitHub repository.
+4. Push the script in the created `lesson-3` branch of your GitHub repository.
 
 ```bash
 git checkout -b lesson-3
