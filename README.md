@@ -4,7 +4,7 @@
 
 ### Deployment
 
-This setup runs Django's development server locally behind Nginx. Start Docker with Linux containers and Docker Compose v2. Ports 80, 8000, and 5432 must be available.
+This setup runs Django with Gunicorn behind Nginx. Start Docker with Linux containers and Docker Compose v2. Host ports 80 and 8000 must be available. PostgreSQL is reachable inside the Compose network at `db:5432`.
 
 1. Clone the repository and switch to the `lesson-4` branch.
 
@@ -20,10 +20,10 @@ git checkout lesson-4
 cp .env.example .env
 ```
 
-3. Start the stack and apply the database migrations. Compose waits for PostgreSQL to accept connections before starting Django.
+3. Build and start the stack, then apply the database migrations. Compose waits for PostgreSQL to accept connections before starting Django. The web container collects static files before starting Gunicorn, and Nginx serves them at `/static/`.
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose exec web python manage.py migrate
 ```
 
@@ -92,6 +92,10 @@ Create a **nginx.conf** file in a **nginx** folder with the following content:
 ```
 server {
     listen 80;
+
+    location /static/ {
+        root /var/www;
+    }
 
     location / {
         proxy_pass http://web:8000;

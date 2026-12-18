@@ -12,8 +12,7 @@ RUN pip install --no-cache-dir --upgrade -r requirements.txt
 # Copy project files
 COPY . /code/web
 
-# Open port inside the container (not obligatory, equal to ports 8000:8000 in docker-compose.yml)
 EXPOSE 8000
 
-# Default command
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# Collect assets into the shared volume before starting Gunicorn.
+CMD ["sh", "-c", "python manage.py collectstatic --noinput --clear && exec gunicorn --bind 0.0.0.0:8000 djangoapp.wsgi:application"]
