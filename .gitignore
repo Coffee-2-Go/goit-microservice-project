@@ -1,0 +1,37 @@
+# Terraform local data, state, saved plans and diagnostics
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfstate.d/
+*.tfplan
+*.tfplan.*
+*.plan
+tfplan
+tfplan.*
+plan.out
+*.tfvars
+*.tfvars.json
+*.tfbackend
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.tfrc
+.terraformrc
+*.log
+.local/
+
+# Local credentials and key material
+.aws/
+credentials
+credentials.csv
+*_credentials.csv
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Keep .terraform.lock.hcl tracked for reproducible provider installs.
