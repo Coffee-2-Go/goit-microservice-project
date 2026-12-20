@@ -1,6 +1,6 @@
 output "eks_cluster_endpoint" {
   description = "EKS API endpoint for connecting to the cluster"
-  value = aws_eks_cluster.eks.endpoint
+  value       = aws_eks_cluster.eks.endpoint
 }
 
 output "eks_cluster_name" {

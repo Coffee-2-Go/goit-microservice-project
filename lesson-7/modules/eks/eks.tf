@@ -28,7 +28,7 @@ resource "aws_iam_role_policy_attachment" "eks" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
 
   # IAM role to which the policy is attached
-  role       = aws_iam_role.eks.name
+  role = aws_iam_role.eks.name
 }
 
 # Security group for EKS cluster
@@ -59,20 +59,27 @@ resource "aws_eks_cluster" "eks" {
 
   # ARN of the IAM role required to manage the cluster
   role_arn = aws_iam_role.eks.arn
-  
+
   # Network settings (VPC)
   vpc_config {
-    endpoint_private_access = true   # Enables private access to the API server
-    endpoint_public_access  = true   # Enables public access to the API server
-    subnet_ids = var.subnet_ids      # List of subnets where EKS will run
+    endpoint_private_access = true           # Enables private access to the API server
+    endpoint_public_access  = true           # Enables public access to the API server
+    subnet_ids              = var.subnet_ids # List of subnets where EKS will run
   }
 
   # Configuring access to the EKS cluster
   access_config {
-    authentication_mode                         = "API"  # Authentication via API
-    bootstrap_cluster_creator_admin_permissions = true   # Grants administrative rights to the user who created the cluster
+    authentication_mode                         = "API" # Authentication via API
+    bootstrap_cluster_creator_admin_permissions = true  # Grants administrative rights to the user who created the cluster
   }
 
   # Dependency on IAM policy for EKS role
   depends_on = [aws_iam_role_policy_attachment.eks]
+}
+
+# The Django HPA needs the Kubernetes resource metrics API.
+resource "aws_eks_addon" "metrics_server" {
+  cluster_name = aws_eks_cluster.eks.name
+  addon_name   = "metrics-server"
+  depends_on   = [aws_eks_node_group.general]
 }

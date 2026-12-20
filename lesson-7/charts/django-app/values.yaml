@@ -1,6 +1,6 @@
 image:
-  repository: 375004071644.dkr.ecr.eu-central-1.amazonaws.com/lesson-5-ecr
-  tag: latest
+  repository: ""
+  tag: ""
   pullPolicy: IfNotPresent
 
 replicaCount: 1
@@ -10,12 +10,13 @@ resources:
     cpu: "1"
     memory: "2Gi"
   requests:
-    cpu: "1"
-    memory: "1Gi"
+    cpu: "250m"
+    memory: "512Mi"
 
 service:
   type: LoadBalancer
   port: 80
+  targetPort: 8000
 
 hpa:
   enabled: true
@@ -28,7 +29,12 @@ strategy:
   maxSurge: 50%
   maxUnavailable: 50%
 
-secretKey: "placeholder-for-django-secret-key" # Placeholder for local dev
+# Pre-create this Secret with SECRET_KEY and POSTGRES_PASSWORD.
+existingSecret: django-credentials
 config:
-  DEBUG: "1"
-  ALLOWED_HOSTS: "localhost"
+  DEBUG: "0"
+  ALLOWED_HOSTS: "localhost,127.0.0.1"
+  POSTGRES_DB: "postgres"
+  POSTGRES_USER: "postgres"
+  DB_HOST: ""
+  DB_PORT: "5432"

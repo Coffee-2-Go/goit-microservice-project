@@ -1,35 +1,43 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ .Chart.Name }}
+  name: {{ .Release.Name }}
   labels:
-    app: {{ .Chart.Name }}
+    app: {{ .Release.Name }}
 spec:
   {{- if not .Values.hpa.enabled}}
   replicas: {{ .Values.replicaCount}}
   {{- end}}
   selector:
     matchLabels:
-      app: {{ .Chart.Name }}
+      app: {{ .Release.Name }}
   strategy:
     type: {{ .Values.strategy.updateType}}
+    {{- if eq .Values.strategy.updateType "RollingUpdate" }}
     rollingUpdate:
       maxSurge: {{ .Values.strategy.maxSurge}}
       maxUnavailable: {{ .Values.strategy.maxUnavailable}}
+    {{- end }}
   template:
     metadata:
       labels:
-        app: {{ .Chart.Name }}
+        app: {{ .Release.Name }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
       containers:
         - name: {{ .Chart.Name }}
-          image: {{ .Values.image.repository }}:{{ .Values.image.tag }}
+          image: {{ printf "%s:%s" (required "Set image.repository to the ECR URL" .Values.image.repository) (required "Set image.tag" .Values.image.tag | toString) | quote }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           envFrom:
             - configMapRef:
                 name: {{ .Release.Name }}-config
           ports:
-            - containerPort: {{ .Values.service.port }}
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+          readinessProbe:
+            tcpSocket:
+              port: http
           resources:
             limits:
               cpu: {{ .Values.resources.limits.cpu}}
@@ -41,5 +49,10 @@ spec:
             - name: SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Release.Name }}-secret
+                  name: {{ required "Set existingSecret" .Values.existingSecret }}
                   key: SECRET_KEY
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: POSTGRES_PASSWORD

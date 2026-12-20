@@ -14,6 +14,26 @@ resource "aws_ecr_repository" "main" {
   }
 }
 
+resource "aws_ecr_repository_policy" "main" {
+  repository = aws_ecr_repository.main.name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "ecr:*"
+      Condition = {
+        Bool = {
+          "aws:SecureTransport"       = "false"
+          "aws:PrincipalIsAWSService" = "false"
+        }
+      }
+    }]
+  })
+}
+
 # Rules for deleting old images in the ECR repository for storage and costs saving
 resource "aws_ecr_lifecycle_policy" "main" {
   repository = aws_ecr_repository.main.name
