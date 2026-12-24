@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: django-app
+  namespace: {{ .Release.Namespace }}
+spec:
+  project: default
+  source:
+    repoURL: {{ required "Set repoURL" .Values.repoURL | quote }}
+    targetRevision: main
+    path: charts/django-app
+    helm:
+      releaseName: django-app
+      parameters:
+        - name: image.repository
+          value: {{ required "Set imageRepository" .Values.imageRepository | quote }}
+          forceString: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: django
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

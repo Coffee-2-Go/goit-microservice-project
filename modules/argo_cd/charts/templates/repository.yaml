@@ -1,0 +1,15 @@
+# Public GitOps repositories only. For private repositories, supply a
+# separate read-only repository Secret outside Helm instead.
+{{- if .Values.registerPublicRepository }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: django-gitops
+  namespace: {{ .Release.Namespace }}
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  type: git
+  url: {{ required "Set repoURL" .Values.repoURL | quote }}
+{{- end }}

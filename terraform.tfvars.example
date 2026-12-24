@@ -1,0 +1,5 @@
+state_bucket = "replace-with-your-existing-bucket"
+github_repo_url = "https://github.com/OWNER/SOURCE.git"
+github_branch = "lesson-4"
+gitops_repo_url = "https://github.com/OWNER/GITOPS.git"
+private_gitops = false

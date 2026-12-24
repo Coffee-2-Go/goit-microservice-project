@@ -1,0 +1,52 @@
+controller:
+  serviceType: ClusterIP
+  admin:
+    createSecret: false
+    existingSecret: jenkins-admin
+  resources:
+    requests:
+      cpu: 250m
+      memory: 768Mi
+    limits:
+      cpu: "1"
+      memory: 1536Mi
+  additionalPlugins:
+    - job-dsl:latest
+    - credentials-binding:latest
+  additionalExistingSecrets:
+    - name: gitops-writer
+      keyName: username
+    - name: gitops-writer
+      keyName: token
+  JCasC:
+    configScripts:
+      credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: gitops-writer
+                      username: "$${gitops-writer-username}"
+                      password: "$${gitops-writer-token}"
+      django-job: |
+        jobs:
+          - script: |
+              pipelineJob('django-docker') {
+                definition {
+                  cps {
+                    sandbox()
+                    script('''env.SOURCE_REPO = '${github_repo_url}'
+                      env.SOURCE_BRANCH = '${github_branch}'
+                      env.GITOPS_REPO = '${gitops_repo_url}'
+                      env.ECR_URL = '${ecr_url}'
+                      ''' + ${pipeline})
+                  }
+                }
+              }
+              queue('django-docker')
+persistence:
+  enabled: true
+  storageClass: ebs-sc
+  size: 10Gi

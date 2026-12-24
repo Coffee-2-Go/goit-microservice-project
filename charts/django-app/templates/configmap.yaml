@@ -1,0 +1,16 @@
+{{- if or (hasKey .Values "secretKey") (hasKey .Values.config "SECRET_KEY") (hasKey .Values.config "POSTGRES_PASSWORD") }}
+{{- fail "Use existingSecret for Django and PostgreSQL credentials" }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  name: {{ .Release.Name }}-config
+data:
+  DEBUG: {{ .Values.config.DEBUG | quote }}
+  ALLOWED_HOSTS: {{ required "Set config.ALLOWED_HOSTS" .Values.config.ALLOWED_HOSTS | quote }}
+  POSTGRES_DB: {{ required "Set config.POSTGRES_DB" .Values.config.POSTGRES_DB | quote }}
+  POSTGRES_USER: {{ required "Set config.POSTGRES_USER" .Values.config.POSTGRES_USER | quote }}
+  DB_HOST: {{ required "Set config.DB_HOST to a reachable PostgreSQL host" .Values.config.DB_HOST | quote }}
+  DB_PORT: {{ .Values.config.DB_PORT | quote }}

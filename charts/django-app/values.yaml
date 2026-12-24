@@ -1,0 +1,40 @@
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+resources:
+  limits:
+    cpu: "1"
+    memory: "2Gi"
+  requests:
+    cpu: "250m"
+    memory: "512Mi"
+
+service:
+  type: LoadBalancer
+  port: 80
+  targetPort: 8000
+
+hpa:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+
+strategy:
+  updateType: RollingUpdate
+  maxSurge: 50%
+  maxUnavailable: 50%
+
+# Pre-create this Secret with SECRET_KEY and POSTGRES_PASSWORD.
+existingSecret: django-credentials
+config:
+  DEBUG: "0"
+  ALLOWED_HOSTS: "localhost,127.0.0.1"
+  POSTGRES_DB: "postgres"
+  POSTGRES_USER: "postgres"
+  DB_HOST: ""
+  DB_PORT: "5432"
