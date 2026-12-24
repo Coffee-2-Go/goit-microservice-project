@@ -1,8 +1,3 @@
-variable "region" {
-  description = "AWS region for deployment"
-  default     = "eu-central-1"
-}
-
 variable "cluster_name" {
   description = "Name of the EKS cluster"
   default     = "example-eks-cluster"
@@ -11,11 +6,6 @@ variable "cluster_name" {
 variable "subnet_ids" {
   description = "List of subnet IDs for the EKS cluster"
   type        = list(string)
-}
-
-variable "node_group_name" {
-  description = "Name of the node group"
-  default     = "example-node-group"
 }
 
 variable "instance_type" {
@@ -36,9 +26,4 @@ variable "max_size" {
 variable "min_size" {
   description = "Minimum number of worker nodes"
   default     = 1
-}
-
-variable "vpc_id" {
-  description = "VPC ID where EKS cluster and resources will be deployed"
-  type        = string
 }

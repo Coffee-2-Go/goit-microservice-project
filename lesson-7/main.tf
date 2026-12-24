@@ -45,7 +45,6 @@ module "eks" {
   source        = "./modules/eks"           # Path to EKS module
   cluster_name  = "lesson-7-eks-cluster"    # Cluster name
   subnet_ids    = module.vpc.public_subnets # Subnet IDs
-  vpc_id        = module.vpc.vpc_id         # VPC ID where EKS cluster will be deployed
   instance_type = "t3.medium"               # Instance type
   desired_size  = 2                         # Desired number of nodes
   max_size      = 6                         # Maximum number of nodes

@@ -23,7 +23,7 @@ The single NAT gateway incurs charges while provisioned. An outage in its zone a
 
 ## Before provisioning
 
-Restrict the [public EKS API endpoint](https://docs.aws.amazon.com/eks/latest/userguide/config-cluster-endpoint.html) to trusted admin CIDRs or use private access with a working network path. The current public endpoint has no CIDR restriction. The standalone security group is not attached. Use the cluster creator role or an authorized EKS access entry. If Metrics Server already exists, reconcile it with Terraform before applying to avoid duplicate installations.
+Restrict the [public EKS API endpoint](https://docs.aws.amazon.com/eks/latest/userguide/config-cluster-endpoint.html) to trusted admin CIDRs or use private access with a working network path. The current public endpoint has no CIDR restriction. Use the cluster creator role or an authorized EKS access entry. If Metrics Server already exists, reconcile it with Terraform before applying to avoid duplicate installations.
 
 ## Sign in from a local terminal
 
