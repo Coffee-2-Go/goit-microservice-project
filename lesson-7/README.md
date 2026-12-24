@@ -1,6 +1,6 @@
 # Lesson 7 · Django on Amazon EKS
 
-Run `cd lesson-7` on the `lesson-7` branch. Commands below use PowerShell. See [TASK.md](../TASK.md) and review the [Django prerequisites](#django-prerequisites) before provisioning anything.
+Run `cd lesson-7` on the `lesson-7` branch. Commands below use PowerShell. See [README.md](../README.md) and review the [Django prerequisites](#django-prerequisites) before provisioning anything.
 
 **Continuing from lesson 5** — Use the same AWS account, region, bucket, default workspace and `lesson-5/terraform.tfstate` key. Skip bootstrap if the backend exists. Once lesson 7 manages this state, stop applying lesson 5 against it. Its configuration lacks EKS and could plan to delete the cluster.
 
@@ -112,7 +112,7 @@ kubectl get nodes
 kubectl top nodes
 ```
 
-Terraform manages the [Metrics Server EKS add-on](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html). Allow time for metrics to appear. The HPA targets 70% CPU utilization across 2–6 pods. At 250m CPU and 512Mi memory per pod, six replicas request 1.5 CPUs and 3 GiB in total. Check actual node capacity and tune requests under load. The HPA does not add nodes.
+Terraform manages the [Metrics Server EKS add-on](https://docs.aws.amazon.com/eks/latest/userguide/metrics-server.html). Allow time for metrics to appear. The HPA targets 70% CPU utilization across 2-6 pods. At 250m CPU and 512Mi memory per pod, six replicas request 1.5 CPUs and 3 GiB in total. Check actual node capacity and tune requests under load. The HPA does not add nodes.
 
 ## Django prerequisites
 
