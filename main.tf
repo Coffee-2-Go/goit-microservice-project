@@ -60,6 +60,25 @@ module "eks" {
   min_size      = 2                         # Minimum number of nodes
 }
 
+module "rds" {
+  source                   = "./modules/rds"
+  identifier               = var.database.identifier
+  vpc_id                   = module.vpc.vpc_id
+  subnet_ids               = module.vpc.private_subnets
+  client_security_group_id = module.eks.cluster_security_group_id
+  use_aurora               = var.use_aurora
+  engine                   = var.engine
+  engine_version           = var.engine_version
+  instance_class           = var.instance_class
+  multi_az                 = var.multi_az
+  database_name            = var.database.database_name
+  master_username          = var.database.master_username
+  allocated_storage        = var.database.allocated_storage
+  backup_retention_period  = var.database.backup_retention_period
+  deletion_protection      = var.database.deletion_protection
+  parameters               = var.database.parameters
+}
+
 provider "kubernetes" {
   host                   = module.eks.eks_cluster_endpoint
   cluster_ca_certificate = base64decode(module.eks.cluster_ca)

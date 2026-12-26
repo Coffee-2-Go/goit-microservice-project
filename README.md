@@ -1,6 +1,101 @@
-# Lessons 8-9 - Django delivery with Jenkins and Argo CD
+# Lesson 10 - Amazon RDS and Aurora for Django on EKS
 
 Run commands from this branch's repository root in PowerShell. See [TASK.md](TASK.md) for the assignment. Provisioning, the first build and subsequent updates require real infrastructure and can incur AWS charges.
+
+## Database module
+
+The [RDS module](modules/rds) uses the VPC's private subnets. Its security group accepts only the database port from the configured client security group. The root configuration uses the EKS cluster security group shared by managed nodes, so this rule covers more than just Django pods. For finer isolation, pass a dedicated application security group in a separate deployment.
+
+| `engine` | `use_aurora` | AWS engine | Default parameter family | Port |
+| --- | --- | --- | --- | --- |
+| `postgres` | `false` | `postgres` | `postgres16` | 5432 |
+| `postgres` | `true` | `aurora-postgresql` | `aurora-postgresql16` | 5432 |
+| `mysql` | `false` | `mysql` | `mysql8.4` | 3306 |
+| `mysql` | `true` | `aurora-mysql` | `aurora-mysql8.0` | 3306 |
+
+Standard RDS creates one `aws_db_instance`. With Multi-AZ enabled, AWS manages a standby. Aurora creates a cluster and its initial writer. Multi-AZ adds a reader in another zone for failover. Disabling it leaves one Aurora compute instance. Use the cluster writer endpoint even after failover.
+
+**Cost and compatibility** — The default is Multi-AZ PostgreSQL on `db.r6g.large`. Review pricing before applying. The lesson 4 Django image uses PostgreSQL. MySQL works as a database module option, but using it with Django also requires changing the application driver, settings and migration strategy.
+
+### Example for another Terraform root
+
+This repository already calls the module in [main.tf](main.tf). The following example assumes the same VPC and EKS outputs. To provision a second database, give the module block and its `identifier` different names.
+
+```hcl
+module "rds" {
+  source                   = "./modules/rds"
+  identifier               = "orders-db"
+  vpc_id                   = module.vpc.vpc_id
+  subnet_ids               = module.vpc.private_subnets
+  client_security_group_id = module.eks.cluster_security_group_id
+
+  use_aurora     = true
+  engine         = "postgres"
+  engine_version = null
+  instance_class = "db.r6g.large"
+  multi_az       = true
+  database_name  = "orders"
+
+  parameters = {
+    max_connections = 150
+    log_statement   = "none"
+    work_mem        = 4096
+  }
+}
+```
+
+### Input reference
+
+Edit [terraform.tfvars.example](terraform.tfvars.example) only as a reference. Put real settings in the ignored `terraform.tfvars`. The first five inputs below are top-level root variables. The remaining optional settings are grouped under `database` in the root. When calling the module directly, pass each input by its own name.
+
+| Module input | Default | Meaning |
+| --- | --- | --- |
+| `use_aurora` | `false` | Choose standard RDS or Aurora. |
+| `engine` | `postgres` | Select `postgres` or `mysql`. The module adds the appropriate Aurora engine name. |
+| `engine_version` | `null` | Select the latest available release in the default family. Set an exact AWS version string for a controlled rollout. The module looks up its parameter family. |
+| `instance_class` | `db.r6g.large` | Provisioned class for the RDS instance or every Aurora member. Check regional availability for the selected version. |
+| `multi_az` | `true` | Enable an RDS standby or an Aurora reader in a second zone. |
+| `identifier` | Required, root uses `lesson-db` | Unique resource prefix, 2–48 lowercase letters, digits or single internal hyphens, beginning with a letter. |
+| `vpc_id` | Required, wired by root | VPC for the database security group. |
+| `subnet_ids` | Required, wired by root | Private subnets in that VPC spanning at least two availability zones. Keep their order stable for Aurora placement. |
+| `client_security_group_id` | Required, wired by root | Source security group allowed to connect. |
+| `database_name` | `django` | Initial database name. Use 1–63 alphanumeric characters starting with a letter. Avoid reserved names. |
+| `master_username` | `dbadmin` | Administrator login. Use 1–16 letters, digits or underscores starting with a letter. Avoid reserved names. |
+| `allocated_storage` | `50` | Standard RDS gp3 storage in GiB, 20–65536. Aurora manages storage automatically. |
+| `parameters` | `{}` | Optional tuning object. Omitted fields use the defaults below. |
+| `parameters.max_connections` | `150` | Positive integer connection limit for either engine. Size for available memory and connection pools. |
+| `parameters.log_statement` | `none` | PostgreSQL only. Options are `none`, `ddl`, `mod`, `all`. Statement logs may expose sensitive values. |
+| `parameters.work_mem` | `4096` | PostgreSQL only. Per-operation memory in KiB, minimum 64. One query can use multiple allocations. |
+| `backup_retention_period` | `7` | Automated backup retention in days, 1–35. |
+| `deletion_protection` | `true` | Block deletion in AWS until explicitly disabled and applied. |
+
+PostgreSQL uses `rds.force_ssl`. MySQL uses `require_secure_transport` and omits the PostgreSQL-only settings. Aurora MySQL sets the connection limit on each instance and the transport policy on the cluster. Parameter changes use `pending-reboot`. Check pending changes and schedule a reboot when needed. Storage is encrypted and instances have no public access.
+
+### Changing the database
+
+For a new deployment, change only `use_aurora` to switch topology. For example, these root settings select a single Aurora MySQL writer.
+
+```hcl
+use_aurora     = true
+engine         = "mysql"
+engine_version = null
+instance_class = "db.r6g.large"
+multi_az       = false
+```
+
+Use `aws rds describe-db-engine-versions --region eu-central-1 --engine aurora-mysql --query "DBEngineVersions[].EngineVersion"` to find valid versions. Substitute the AWS engine from the table. Use `aws rds describe-orderable-db-instance-options` to confirm class compatibility. A null version can pick up new minor releases on subsequent plans. Review changes before applying and pin a tested version for production.
+
+**Switching an existing database can replace resources and does not migrate data.** Create a second module with a unique identifier, migrate and verify data, change the client endpoint and credentials, then retire the previous database separately. For intentional deletion, first apply `deletion_protection = false` on the existing database. Final snapshots use `<identifier>-rds-final` or `<identifier>-aurora-final`. Ensure the name is available before deleting. Never disable protection just to get past an unexpected replacement.
+
+### Local module checks
+
+From the repository root, initialize the standalone module and run its mocked plans. These checks require the AWS provider but no AWS account or live backend.
+
+```powershell
+terraform -chdir=modules/rds init -backend=false
+terraform -chdir=modules/rds validate
+terraform -chdir=modules/rds test
+```
 
 ## How a change reaches EKS
 
@@ -12,6 +107,7 @@ flowchart TD
     GitOps -->|Argo CD tracks the Helm chart| Argo["Argo CD"]
     Argo -->|Sync config, run migrations, roll out Django| EKS["Amazon EKS · django namespace"]
     ECR -->|EKS pulls the tagged image| EKS
+    EKS -->|Private TLS connection| DB["RDS or Aurora PostgreSQL"]
 ```
 
 1. Terraform installs Jenkins and its Job DSL configuration from [modules/jenkins](modules/jenkins). The job embeds the [Jenkinsfile](Jenkinsfile) from this branch. Run Terraform again after editing the pipeline.
@@ -22,13 +118,13 @@ flowchart TD
 
 ## One-time preparation
 
-Install Terraform 1.14, AWS CLI v2, kubectl, Git and Helm 3. Use a temporary AWS profile with permission to manage the backend, network, ECR, EKS, EBS and IAM roles, including passing roles. Sign in through your organization's AWS access portal and choose the correct account and role. Configure the profile once with `aws configure sso --profile lessons`. Supply the portal URL and Identity Center region from your administrator. The infrastructure runs in Frankfurt.
+Install Terraform 1.14, AWS CLI v2, kubectl, Git and Helm 3. Use a temporary AWS profile with permission to manage the backend, network, ECR, EKS, EBS, RDS, Secrets Manager and IAM roles, including passing roles. Sign in through your organization's AWS access portal and choose the correct account and role. Configure the profile once with `aws configure sso --profile lessons`. Supply the portal URL and Identity Center region from your administrator. The infrastructure runs in Frankfurt.
 
 ```powershell
 $env:AWS_PROFILE = "lessons"
 aws sso login --profile lessons
 aws sts get-caller-identity
-Copy-Item terraform.tfvars.example terraform.tfvars
+if (!(Test-Path terraform.tfvars)) { Copy-Item terraform.tfvars.example terraform.tfvars }
 ```
 
 Check the account and role before proceeding. Edit the ignored `terraform.tfvars` once. Use HTTPS GitHub URLs ending in `.git`, without credentials.
@@ -36,28 +132,6 @@ Check the account and role before proceeding. Edit the ignored `terraform.tfvars
 - `state_bucket` must match the lesson 5/7 bucket exactly for an existing environment.
 - `github_repo_url` points to the source repository containing `web/Dockerfile` on `github_branch`. The default checkout assumes public read access. Only build trusted branches because the Dockerfile runs with ECR push access.
 - `gitops_repo_url` points to a **different repository** with an initialized `main` branch. Grant a dedicated Jenkins identity Contents read/write on that repository only. Its branch rules must permit the bot's direct pushes. For a private repository set `private_gitops = true` and supply Argo CD with separate read-only credentials below.
-
-### Seed the GitOps repository once
-
-Clone the GitOps repository into a sibling directory and copy this branch's [Django chart](charts/django-app) into it. If the chart already exists, merge the changes and preserve its environment values.
-
-```powershell
-$gitops = Read-Host "GitOps repository URL from terraform.tfvars"
-git clone --branch main $gitops ../django-gitops
-New-Item -ItemType Directory -Force ../django-gitops/charts
-Copy-Item -Recurse ./charts/django-app ../django-gitops/charts/
-```
-
-Edit **the GitOps copy** of `values.yaml`. Supply `config.DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and a comma-separated `ALLOWED_HOSTS` without spaces, schemes or ports. Provide a reachable PostgreSQL server and a database user with migration permissions. The Compose hostname does not transfer automatically. No RDS instance is created. Keep `DEBUG` at `"0"`. Use a stable DNS name or add the load balancer hostname in Git once allocated. The chart rolls out changes to the ConfigMap.
-
-Leave the two-space `tag:` entry under `image:` for Jenkins. A blank initial tag prevents deployment until the first successful build. Argo CD supplies `image.repository`. Keep passwords, tokens and Django keys out of both repositories.
-
-```powershell
-git -C ../django-gitops add charts/django-app
-git -C ../django-gitops diff --cached
-git -C ../django-gitops commit -m "Seed Django deployment chart"
-git -C ../django-gitops push origin main
-```
 
 ## Terraform and cluster access
 
@@ -72,10 +146,10 @@ $bucket = Read-Host "Exact state_bucket from terraform.tfvars"
 terraform init "-backend-config=bucket=$bucket"
 terraform validate
 terraform state list
-terraform plan "-target=module.s3_backend" "-target=module.vpc" "-target=module.ecr" "-target=module.eks" -out=tfplan
+terraform plan "-target=module.s3_backend" "-target=module.vpc" "-target=module.ecr" "-target=module.eks" "-target=module.rds" -out=tfplan
 ```
 
-Review each saved plan before applying. Applying it executes immediately. The first stage prepares the cluster before the Helm and Kubernetes providers connect. The VPC retains three public and three private subnets and a shared NAT gateway. EKS uses public subnets. Its public API has no CIDR restriction. Restrict access to trusted networks before production use. Review existing Metrics Server, OIDC and EBS CSI installations before adding Terraform-managed versions.
+Review each saved plan before applying. Applying it executes immediately. The first stage prepares the database and cluster before the Helm and Kubernetes providers connect. The VPC retains three public and three private subnets and a shared NAT gateway. EKS uses public subnets. Its public API has no CIDR restriction. Restrict access to trusted networks before production use. Review existing Metrics Server, OIDC and EBS CSI installations before adding Terraform-managed versions.
 
 ```powershell
 terraform apply tfplan
@@ -86,6 +160,46 @@ terraform plan "-target=module.jenkins.kubernetes_namespace_v1.jenkins" -out=tfp
 ```
 
 After reviewing, run `terraform apply tfplan` to prepare the Jenkins namespace. Use the cluster creator role or an authorized EKS access entry. If the namespace is already managed elsewhere, reconcile ownership before applying.
+
+## Connect Django to PostgreSQL
+
+After the first infrastructure apply, read the connection settings from the root module.
+
+```powershell
+terraform output -raw db_endpoint
+terraform output db_port
+terraform output -raw db_name
+terraform output -raw db_engine_version
+terraform output -raw db_master_secret_arn
+```
+
+These map to the module outputs `endpoint`, `port`, `database_name`, `engine_version` and `master_secret_arn`. The module also exposes `security_group_id`. The endpoint is a private writer hostname without a port.
+
+[RDS manages the administrator password in Secrets Manager](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/rds-secrets-manager.html). Terraform exposes only the secret ARN. From an authorized client with network access through the allowed security group, retrieve the administrator credentials privately and connect over TLS using the RDS CA bundle. Create a separate application login with a unique password and grant it access to the application database and ownership of its migration schema. Keep administrator credentials out of Django, Git and Terraform variables.
+
+Use the writer hostname for `config.DB_HOST`, the port as a string for `config.DB_PORT`, the database name for `config.POSTGRES_DB` and the application login for `config.POSTGRES_USER`. Supply the application password through `django-credentials` below. For an existing installation, coordinate the Secret update and GitOps change after migrating the data. A new database starts empty.
+
+### Seed the GitOps repository once
+
+Clone the GitOps repository into a sibling directory and copy this branch's [Django chart](charts/django-app) into it. If the chart already exists, merge the changes and preserve its environment values.
+
+```powershell
+$gitops = Read-Host "GitOps repository URL from terraform.tfvars"
+git clone --branch main $gitops ../django-gitops
+New-Item -ItemType Directory -Force ../django-gitops/charts
+Copy-Item -Recurse ./charts/django-app ../django-gitops/charts/
+```
+
+Edit **the GitOps copy** of `values.yaml`. Supply `config.DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER` and a comma-separated `ALLOWED_HOSTS` without spaces, schemes or ports. Use the Terraform outputs and the application role described above. The Compose hostname does not transfer automatically. Keep `DEBUG` at `"0"`. Use a stable DNS name or add the load balancer hostname in Git once allocated. The chart rolls out changes to the ConfigMap.
+
+Leave the two-space `tag:` entry under `image:` for Jenkins. A blank initial tag prevents deployment until the first successful build. Argo CD supplies `image.repository`. Keep passwords, tokens and Django keys out of both repositories.
+
+```powershell
+git -C ../django-gitops add charts/django-app
+git -C ../django-gitops diff --cached
+git -C ../django-gitops commit -m "Seed Django deployment chart"
+git -C ../django-gitops push origin main
+```
 
 ## Credentials and first deployment
 

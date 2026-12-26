@@ -30,3 +30,46 @@ variable "private_gitops" {
   default     = false
   description = "Use an externally managed read-only Argo CD repository Secret"
 }
+
+variable "use_aurora" {
+  type    = bool
+  default = false
+}
+
+variable "engine" {
+  type    = string
+  default = "postgres"
+}
+
+variable "engine_version" {
+  type    = string
+  default = null
+}
+
+variable "instance_class" {
+  type    = string
+  default = "db.r6g.large"
+}
+
+variable "multi_az" {
+  type    = bool
+  default = true
+}
+
+variable "database" {
+  description = "Database identity, storage, backup policy and tuning."
+  type = object({
+    identifier              = optional(string, "lesson-db")
+    database_name           = optional(string, "django")
+    master_username         = optional(string, "dbadmin")
+    allocated_storage       = optional(number, 50)
+    backup_retention_period = optional(number, 7)
+    deletion_protection     = optional(bool, true)
+    parameters = optional(object({
+      max_connections = optional(number)
+      log_statement   = optional(string)
+      work_mem        = optional(number)
+    }), {})
+  })
+  default = {}
+}

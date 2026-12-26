@@ -3,3 +3,23 @@ github_repo_url = "https://github.com/OWNER/SOURCE.git"
 github_branch = "lesson-4"
 gitops_repo_url = "https://github.com/OWNER/GITOPS.git"
 private_gitops = false
+
+use_aurora     = false
+engine         = "postgres"
+engine_version = null
+instance_class = "db.r6g.large"
+multi_az       = true
+
+database = {
+  identifier              = "lesson-db"
+  database_name           = "django"
+  master_username         = "dbadmin"
+  allocated_storage       = 50
+  backup_retention_period = 7
+  deletion_protection     = true
+  parameters = {
+    max_connections = 150
+    log_statement   = "none"
+    work_mem        = 4096
+  }
+}

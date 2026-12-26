@@ -43,3 +43,25 @@ output "argo_cd_admin_password_command" {
 output "eks_cluster_name" {
   value = module.eks.eks_cluster_name
 }
+
+output "db_endpoint" {
+  description = "Private writer hostname for DB_HOST."
+  value       = module.rds.endpoint
+}
+
+output "db_port" {
+  value = module.rds.port
+}
+
+output "db_name" {
+  value = module.rds.database_name
+}
+
+output "db_master_secret_arn" {
+  description = "Secrets Manager reference for the administrator, not the secret value."
+  value       = module.rds.master_secret_arn
+}
+
+output "db_engine_version" {
+  value = module.rds.engine_version
+}

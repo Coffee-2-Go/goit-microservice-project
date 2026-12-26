@@ -24,3 +24,8 @@ output "oidc_provider_url" {
 output "cluster_ca" {
   value = aws_eks_cluster.eks.certificate_authority[0].data
 }
+
+output "cluster_security_group_id" {
+  description = "EKS-created security group also attached to the managed worker nodes."
+  value       = aws_eks_cluster.eks.vpc_config[0].cluster_security_group_id
+}
