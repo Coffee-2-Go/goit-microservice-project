@@ -4,6 +4,16 @@ Run commands from this branch's repository root in PowerShell. See [TASK.md](TAS
 
 ## How a change reaches EKS
 
+```mermaid
+flowchart TD
+    Source["Django code repository · lesson-4"] -->|Jenkins polls for commits| Jenkins["Jenkins · Kaniko and Git agent"]
+    Jenkins -->|1. Push image tagged with commit SHA| ECR["Amazon ECR"]
+    Jenkins -->|2. Update image.tag in values.yaml| GitOps["GitOps repository · main"]
+    GitOps -->|Argo CD tracks the Helm chart| Argo["Argo CD"]
+    Argo -->|Sync config, run migrations, roll out Django| EKS["Amazon EKS · django namespace"]
+    ECR -->|EKS pulls the tagged image| EKS
+```
+
 1. Terraform installs Jenkins and its Job DSL configuration from [modules/jenkins](modules/jenkins). The job embeds the [Jenkinsfile](Jenkinsfile) from this branch. Run Terraform again after editing the pipeline.
 2. Jenkins queues the initial build and polls the Django source branch every five minutes. It checks out the trusted `lesson-4` source. Kaniko builds `web/Dockerfile` using `web/` as context on an ephemeral Kubernetes agent. Its service account assumes an IAM role for the project's ECR repository.
 3. After the push, the Git container changes only `image.tag` in the separate GitOps repository's `charts/django-app/values.yaml`. The tag is the source commit SHA. An unchanged tag skips the commit. The job pushes to `main` without force. If another push wins the race, rerun the build.
