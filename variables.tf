@@ -8,8 +8,9 @@ variable "github_repo_url" {
 }
 
 variable "github_branch" {
-  type    = string
-  default = "lesson-4"
+  description = "Branch Jenkins polls for changes to the Django source code."
+  type        = string
+  default     = "lesson-4"
   validation {
     condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_./-]*$", var.github_branch))
     error_message = "Use a simple source branch name."
@@ -32,28 +33,33 @@ variable "private_gitops" {
 }
 
 variable "use_aurora" {
-  type    = bool
-  default = false
+  description = "Create an Aurora cluster instead of a standard RDS instance."
+  type        = bool
+  default     = false
 }
 
 variable "engine" {
-  type    = string
-  default = "postgres"
+  description = "Database engine, either postgres or mysql. The module selects the corresponding Aurora engine when enabled."
+  type        = string
+  default     = "postgres"
 }
 
 variable "engine_version" {
-  type    = string
-  default = null
+  description = "AWS engine version. Null selects the latest available release in the default family."
+  type        = string
+  default     = null
 }
 
 variable "instance_class" {
-  type    = string
-  default = "db.r6g.large"
+  description = "Instance class for the RDS instance or each Aurora member."
+  type        = string
+  default     = "db.r6g.large"
 }
 
 variable "multi_az" {
-  type    = bool
-  default = true
+  description = "Enable RDS Multi-AZ or add an Aurora replica in another availability zone."
+  type        = bool
+  default     = true
 }
 
 variable "database" {
