@@ -40,3 +40,8 @@ credentials.csv
 *.kubeconfig
 *.env
 *.env.*
+
+# Django local artifacts
+__pycache__/
+*.pyc
+Django/app/staticfiles/

@@ -55,7 +55,7 @@ module "eks" {
   cluster_name  = "lesson-7-eks-cluster"    # Cluster name
   subnet_ids    = module.vpc.public_subnets # Subnet IDs
   instance_type = "t3.medium"               # Instance type
-  desired_size  = 2                         # Desired number of nodes
+  desired_size  = 3                         # Initial capacity for CI, Django and monitoring
   max_size      = 6                         # Maximum number of nodes
   min_size      = 2                         # Minimum number of nodes
 }
@@ -120,4 +120,10 @@ module "argo_cd" {
   gitops_repo_url = var.gitops_repo_url
   ecr_url         = module.ecr.repository_url
   depends_on      = [module.eks]
+}
+
+module "monitoring" {
+  source        = "./modules/monitoring"
+  storage_class = module.jenkins.storage_class
+  depends_on    = [module.eks]
 }

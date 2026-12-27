@@ -10,7 +10,7 @@ variable "github_repo_url" {
 variable "github_branch" {
   description = "Branch Jenkins polls for changes to the Django source code."
   type        = string
-  default     = "lesson-4"
+  default     = "final-project"
   validation {
     condition     = can(regex("^[A-Za-z0-9][A-Za-z0-9_./-]*$", var.github_branch))
     error_message = "Use a simple source branch name."

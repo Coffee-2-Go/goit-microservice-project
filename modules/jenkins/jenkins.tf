@@ -94,7 +94,7 @@ resource "helm_release" "jenkins" {
     gitops_repo_url = var.gitops_repo_url
     ecr_url         = var.ecr_url
     # Encode the file as a Groovy string and leave shell variables for the agent.
-    pipeline = replace(jsonencode(file("${path.root}/Jenkinsfile")), "$", "\\$")
+    pipeline = replace(jsonencode(file("${path.root}/Django/Jenkinsfile")), "$", "\\$")
   })]
   depends_on = [kubernetes_storage_class_v1.ebs_sc, kubernetes_service_account_v1.jenkins_sa, aws_iam_role_policy.jenkins_ecr_policy]
 }

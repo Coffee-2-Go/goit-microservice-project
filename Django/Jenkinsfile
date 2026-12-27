@@ -13,7 +13,7 @@ podTemplate(serviceAccount: 'jenkins-sa', containers: [
                 dir('source') {
                     def revision = git url: env.SOURCE_REPO, branch: env.SOURCE_BRANCH, poll: true
                     env.IMAGE_TAG = revision.GIT_COMMIT
-                    sh 'test -f web/Dockerfile'
+                    sh 'test -f Django/Dockerfile && test -f Django/app/manage.py'
                 }
             }
 
@@ -22,7 +22,7 @@ podTemplate(serviceAccount: 'jenkins-sa', containers: [
                     sh '''#!/busybox/sh
                         set -eu
                         export AWS_SDK_LOAD_CONFIG=true AWS_EC2_METADATA_DISABLED=true
-                        /kaniko/executor --context="dir://$WORKSPACE/source/web" --dockerfile="$WORKSPACE/source/web/Dockerfile" --destination="$ECR_URL:$IMAGE_TAG"
+                        /kaniko/executor --context="dir://$WORKSPACE/source/Django" --dockerfile="$WORKSPACE/source/Django/Dockerfile" --destination="$ECR_URL:$IMAGE_TAG"
                     '''
                 }
             }
